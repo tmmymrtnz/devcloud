@@ -1,0 +1,99 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: devcloud_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - devcloud_net
+
+  redis:
+    image: redis:7
+    container_name: devcloud_redis
+    restart: unless-stopped
+    networks:
+      - devcloud_net
+
+  caddy:
+    image: caddy:latest
+    container_name: devcloud_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - devcloud_net
+
+  api:
+    build: ../backend
+    container_name: devcloud_api
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_PORT: ${POSTGRES_PORT}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      REDIS_HOST: ${REDIS_HOST}
+      REDIS_PORT: ${REDIS_PORT}
+      API_PORT: ${API_PORT}
+    networks:
+      - devcloud_net
+
+  worker:
+    build: ../worker
+    container_name: devcloud_worker
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - redis
+      - api
+    environment:
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_PORT: ${POSTGRES_PORT}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      REDIS_HOST: ${REDIS_HOST}
+      REDIS_PORT: ${REDIS_PORT}
+      API_URL: "http://api:${API_PORT}"
+    # For docker builds from inside the worker later:
+    # volumes:
+    #   - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - devcloud_net
+
+  dashboard:
+    build: ../dashboard
+    container_name: devcloud_dashboard
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NEXT_PUBLIC_API_URL: "http://api:${API_PORT}"
+      PORT: ${DASHBOARD_PORT}
+    networks:
+      - devcloud_net
+
+networks:
+  devcloud_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,14 @@
+{
+  # For local dev without real TLS
+  auto_https off
+}
+
+# Dashboard
+devcloud.local {
+  reverse_proxy devcloud_dashboard:${DASHBOARD_PORT}
+}
+
+# API
+api.devcloud.local {
+  reverse_proxy devcloud_api:${API_PORT}
+}
